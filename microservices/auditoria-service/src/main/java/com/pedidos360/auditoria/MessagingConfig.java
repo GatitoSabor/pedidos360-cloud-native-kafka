@@ -7,13 +7,14 @@ import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFacto
 import org.springframework.amqp.rabbit.listener.ConditionalRejectingErrorHandler;
 import org.springframework.amqp.rabbit.retry.RejectAndDontRequeueRecoverer;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.Jackson2JavaTypeMapper;
 import org.springframework.amqp.support.converter.DefaultClassMapper;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 /** Define JSON, ACK manual, reintentos y el envío de fallos persistentes a la DLQ. */
 @Configuration public class MessagingConfig {
-  @Bean MessageConverter jsonMessageConverter() { Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter(); DefaultClassMapper mapper = new DefaultClassMapper(); mapper.setIdClassMapping(java.util.Map.of("pedido.event", PedidoEvent.class)); converter.setClassMapper(mapper); return converter; }
+  @Bean MessageConverter jsonMessageConverter() { Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter(); DefaultClassMapper mapper = new DefaultClassMapper(); mapper.setTrustedPackages("com.pedidos360.backend.messaging", "com.pedidos360.auditoria"); mapper.setIdClassMapping(java.util.Map.of("pedido.event", PedidoEvent.class)); converter.setClassMapper(mapper); /* El listener decide el DTO local; no se confía en el tipo enviado en headers. */ converter.setTypePrecedence(Jackson2JavaTypeMapper.TypePrecedence.INFERRED); return converter; }
   @Bean SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(ConnectionFactory connectionFactory, MessageConverter converter) {
     SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
         ConditionalRejectingErrorHandler errorHandler = new ConditionalRejectingErrorHandler(); errorHandler.setRejectManual(true);

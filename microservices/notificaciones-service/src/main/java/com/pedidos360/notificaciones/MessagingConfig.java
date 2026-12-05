@@ -8,6 +8,7 @@ import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFacto
 import org.springframework.amqp.rabbit.listener.ConditionalRejectingErrorHandler;
 import org.springframework.amqp.rabbit.retry.RejectAndDontRequeueRecoverer;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.Jackson2JavaTypeMapper;
 import org.springframework.amqp.support.converter.DefaultClassMapper;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
@@ -18,7 +19,10 @@ import org.springframework.context.annotation.Configuration;
 public class MessagingConfig {
     @Bean MessageConverter jsonMessageConverter() {
         Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter(); DefaultClassMapper mapper = new DefaultClassMapper();
-        mapper.setIdClassMapping(java.util.Map.of("pedido.event", PedidoEvent.class)); converter.setClassMapper(mapper); return converter;
+        mapper.setTrustedPackages("com.pedidos360.backend.messaging", "com.pedidos360.notificaciones");
+        mapper.setIdClassMapping(java.util.Map.of("pedido.event", PedidoEvent.class)); converter.setClassMapper(mapper);
+        // El tipo se infiere del parámetro del listener y no de una cabecera manipulable.
+        converter.setTypePrecedence(Jackson2JavaTypeMapper.TypePrecedence.INFERRED); return converter;
     }
     /** Crea el contenedor de listeners con tres intentos antes de rechazar sin requeue. */
     @Bean SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(ConnectionFactory connectionFactory, MessageConverter converter) {
