@@ -57,6 +57,14 @@ Kafka complementa RabbitMQ: cada cambio sigue publicándose en `pedidos.events` 
 
 Los consumers registran tópico, partición y offset. Ante una descripción con `[FALLAR-KAFKA]`, realizan tres reintentos con espera de un segundo y después registran el descarte contextualizado. Esto permite demostrar tanto operación normal como tratamiento controlado de errores.
 
+### Deserialización y validación de eventos
+
+El producer serializa `PedidoEvent` como JSON y no publica cabeceras de tipo. Cada consumer usa `ErrorHandlingDeserializer`, cuyo delegado es `JsonDeserializer` configurado con un tipo por defecto y una lista cerrada de paquetes confiables. De esta forma el payload nunca determina qué clase Java se instancia.
+
+Al construir el DTO se valida que `pedidoId` sea positivo, que `tipo` y `estado` pertenezcan al contrato, que `descripcion` no sea vacía ni exceda 1000 caracteres y que exista `occurredAt`. Un JSON malformado o un contrato inválido se registra con tópico, partición y offset y se descarta sin reintentos, porque volver a leer el mismo payload no lo corrige. Los errores de lógica de negocio sí conservan los tres reintentos configurados.
+
+Para probarlo, publica un JSON inválido o incompleto en un tópico desde Kafka UI o CLI y luego publica un evento válido: el log debe mostrar el descarte contextualizado y el consumer group debe seguir procesando el siguiente evento válido.
+
 ## Ejecución local
 
 1. Levantar RabbitMQ:

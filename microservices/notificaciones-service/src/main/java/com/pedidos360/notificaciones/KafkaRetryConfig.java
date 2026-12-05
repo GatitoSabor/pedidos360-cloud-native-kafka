@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.serializer.DeserializationException;
 import org.springframework.util.backoff.FixedBackOff;
 
 /** Reintenta tres veces sin detener al consumer group ante un evento defectuoso. */
@@ -20,10 +21,13 @@ public class KafkaRetryConfig {
             ConsumerFactory<String, PedidoEvent> consumerFactory) {
         var factory = new ConcurrentKafkaListenerContainerFactory<String, PedidoEvent>();
         factory.setConsumerFactory(consumerFactory);
-        factory.setCommonErrorHandler(new DefaultErrorHandler(
+        var errorHandler = new DefaultErrorHandler(
                 (ConsumerRecord<?, ?> record, Exception error) -> log.error("Kafka descartó topic={} partition={} offset={}",
                         record.topic(), record.partition(), record.offset(), error),
-                new FixedBackOff(1000L, 3L)));
+                new FixedBackOff(1000L, 3L));
+        // Un payload no deserializable se descarta con contexto para no bloquear el consumer group.
+        errorHandler.addNotRetryableExceptions(DeserializationException.class);
+        factory.setCommonErrorHandler(errorHandler);
         return factory;
     }
 }
